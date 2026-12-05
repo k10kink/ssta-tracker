@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>SSTA Mobile App — Smart Shopper Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .safe-bottom { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen safe-bottom">
+  <!-- Top Mobile App Bar -->
+  <header class="bg-emerald-600 text-white sticky top-0 z-30 shadow-sm">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center font-bold text-base">S</div>
+        <div>
+          <h1 class="text-base font-bold leading-tight">SSTA Mobile</h1>
+          <p class="text-[11px] text-emerald-100 leading-tight">Pincode 400709 &bull; Auto-Tracker</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="header-sync-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-emerald-700 text-xs font-semibold active:scale-95 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Run Crawl
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-3xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- TAB 1: DEALS -->
+    <section id="tab-deals" class="space-y-4">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <p class="text-[10px] font-semibold text-slate-400 uppercase">Products</p>
+          <p id="kpi-products" class="text-lg font-bold text-slate-900 mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <p class="text-[10px] font-semibold text-slate-400 uppercase">Best Store</p>
+          <p id="kpi-store" class="text-lg font-bold text-emerald-600 mt-0.5 truncate">—</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <p class="text-[10px] font-semibold text-slate-400 uppercase">Basket Save</p>
+          <p id="kpi-savings" class="text-lg font-bold text-slate-900 mt-0.5">₹0</p>
+        </div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2.5">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="deals-search" type="text" placeholder="Search rice, oil, dal, milk..." class="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+          <select id="deals-category" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="ALL">All Categories</option>
+          </select>
+          <label class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-slate-50 cursor-pointer shrink-0">
+            <input id="deals-stock-only" type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
+            <span>In Stock Only</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Product Deal Cards -->
+      <div id="deals-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: ANALYSIS -->
+    <section id="tab-analysis" class="hidden space-y-4">
+      <!-- Target Price Watchlist -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">Target Price Watchlist</h2>
+          <span class="text-[11px] text-slate-500">Flags items at or below target</span>
+        </div>
+        <form id="target-form" class="flex gap-2">
+          <select id="target-product-select" class="flex-1 px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          <input id="target-price-input" type="number" min="1" step="1" required placeholder="₹ Target" class="w-24 px-2.5 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button type="submit" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shrink-0">Set</button>
+        </form>
+        <div id="targets-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Price Drop Alerts -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">Price Drop &amp; Spike Alerts</h2>
+          <span class="text-[11px] text-slate-500">Latest vs. historical avg</span>
+        </div>
+        <div id="alerts-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Product Price Trend Chart -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900">Price History Trend</h2>
+          <select id="chart-product-select" class="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <div class="relative h-64">
+          <canvas id="trend-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Store Basket Comparison Chart -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">Store Average Price Index</h2>
+          <span class="text-[11px] text-slate-500">Lower is cheaper</span>
+        </div>
+        <div class="relative h-60">
+          <canvas id="store-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUTO-SYNC / CRAWLER -->
+    <section id="tab-sync" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <h2 class="text-sm font-bold text-slate-900">1. Automated Feed Fetcher</h2>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Fetch live JSON or CSV price snapshots directly from a cloud crawler endpoint (such as a GitHub Actions raw URL running <code class="bg-slate-100 px-1 rounded">ssta_crawler.py</code>) without manual data entry.
+        </p>
+        <div class="space-y-2">
+          <input id="feed-url-input" type="url" placeholder="https://raw.githubusercontent.com/<user>/<repo>/main/ssta_latest.json" class="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none pt-1">
+            <input id="auto-sync-toggle" type="checkbox" class="rounded text-emerald-600 focus:ring-emerald-500" />
+            <span>Remember URL &amp; auto-sync whenever app opens</span>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="fetch-feed-btn" type="button" class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 active:scale-[0.99] transition">
+              Fetch &amp; Save to Database
+            </button>
+            <button id="simulate-crawl-btn" type="button" class="w-full py-2.5 px-4 rounded-lg border border-emerald-600 text-emerald-700 bg-emerald-50 text-xs sm:text-sm font-semibold hover:bg-emerald-100 active:scale-[0.99] transition">
+              Simulate Live Store Crawl
+            </button>
+          </div>
+        </div>
+        <div id="fetch-status" class="hidden text-xs rounded-lg p-2.5"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <h2 class="text-sm font-bold text-slate-900">2. Import Crawler File (CSV / JSON)</h2>
+        <p class="text-xs text-slate-600">Load <code class="bg-slate-100 px-1 rounded">ssta_latest.csv</code> generated by your Python crawler straight into the mobile database.</p>
+        <label class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border-2 border-dashed border-slate-300 text-xs sm:text-sm font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50/40 cursor-pointer transition">
+          <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Choose CSV or JSON File
+          <input id="sync-file-input" type="file" accept=".csv,.json,text/csv,application/json" class="hidden" />
+        </label>
+      </div>
+
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-1.5">
+        <h3 class="text-xs font-bold text-emerald-900 uppercase tracking-wide">Install on Your Phone</h3>
+        <p class="text-xs text-emerald-800 leading-relaxed">
+          Open this app in Chrome (Android) or Safari (iPhone) and tap <strong>Add to Home Screen</strong> to launch it like a native mobile app.
+        </p>
+      </div>
+    </section>
+
+    <!-- TAB 4: DATABASE -->
+    <section id="tab-db" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Local Price Database</h2>
+          <p id="db-count-label" class="text-xs text-slate-500">0 snapshots stored</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="db-export-btn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Export CSV</button>
+          <button id="db-reset-btn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100">Reset DB</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+              <tr>
+                <th class="px-3 py-2.5">Date</th>
+                <th class="px-3 py-2.5">Product</th>
+                <th class="px-3 py-2.5">Store</th>
+                <th class="px-3 py-2.5 text-right">Price</th>
+                <th class="px-3 py-2.5">Stock</th>
+              </tr>
+            </thead>
+            <tbody id="db-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+      <button type="button" data-tab="deals" class="nav-btn flex flex-col items-center justify-center gap-1 text-emerald-600 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+        <span class="text-[11px]">Deals</span>
+      </button>
+      <button type="button" data-tab="analysis" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[11px]">Analysis</span>
+      </button>
+      <button type="button" data-tab="sync" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+        <span class="text-[11px]">Auto-Sync</span>
+      </button>
+      <button type="button" data-tab="db" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+        <span class="text-[11px]">Database</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const DB_KEY = 'ssta_mobile_db_v1';
+    const FEED_URL_KEY = 'ssta_mobile_feed_url';
+    const AUTO_SYNC_KEY = 'ssta_mobile_auto_sync';
+    const TARGETS_KEY = 'ssta_mobile_targets_v1';
+    const DEFAULT_TARGETS = {
+      'Basmati Rice': 490,
+      'Toor Dal': 155,
+      'Sunflower Oil': 135
+    };
+
+    const INITIAL_SNAPSHOTS = [
+      { id: 's1', date: '2026-11-27', category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'DMart', price: 499, inStock: true },
+      { id: 's2', date: '2026-11-27', category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'BigBasket', price: 545, inStock: true },
+      { id: 's3', date: '2026-11-27', category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'JioMart', price: 515, inStock: true },
+      { id: 's4', date: '2026-11-28', category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'DMart', price: 492, inStock: true },
+      { id: 's5', date: '2026-11-28', category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'BigBasket', price: 539, inStock: true },
+      { id: 's6', date: '2026-11-29', category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'DMart', price: 485, inStock: true },
+      { id: 's7', date: '2026-11-29', category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'JioMart', price: 510, inStock: true },
+
+      { id: 's8', date: '2026-11-27', category: 'Grains & Staples', product: 'Toor Dal', unit: '1 kg', store: 'DMart', price: 162, inStock: true },
+      { id: 's9', date: '2026-11-28', category: 'Grains & Staples', product: 'Toor Dal', unit: '1 kg', store: 'JioMart', price: 155, inStock: true },
+      { id: 's10', date: '2026-11-29', category: 'Grains & Staples', product: 'Toor Dal', unit: '1 kg', store: 'JioMart', price: 149, inStock: true },
+      { id: 's11', date: '2026-11-29', category: 'Grains & Staples', product: 'Toor Dal', unit: '1 kg', store: 'DMart', price: 158, inStock: true },
+
+      { id: 's12', date: '2026-11-27', category: 'Cooking Oil', product: 'Sunflower Oil', unit: '1 L', store: 'DMart', price: 136, inStock: true },
+      { id: 's13', date: '2026-11-28', category: 'Cooking Oil', product: 'Sunflower Oil', unit: '1 L', store: 'StarQuik', price: 140, inStock: true },
+      { id: 's14', date: '2026-11-29', category: 'Cooking Oil', product: 'Sunflower Oil', unit: '1 L', store: 'DMart', price: 132, inStock: true },
+      { id: 's15', date: '2026-11-29', category: 'Cooking Oil', product: 'Sunflower Oil', unit: '1 L', store: 'Amazon Fresh', price: 145, inStock: true },
+
+      { id: 's16', date: '2026-11-28', category: 'Dairy', product: 'Full Cream Milk', unit: '1 L', store: 'BigBasket', price: 68, inStock: true },
+      { id: 's17', date: '2026-11-29', category: 'Dairy', product: 'Full Cream Milk', unit: '1 L', store: 'JioMart', price: 66, inStock: true },
+      { id: 's18', date: '2026-11-29', category: 'Dairy', product: 'Full Cream Milk', unit: '1 L', store: 'DMart', price: 66, inStock: false }
+    ];
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return INITIAL_SNAPSHOTS.map(x => ({ ...x }));
+    }
+
+    function saveDB() {
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      } catch (e) {}
+    }
+
+    function loadTargets() {
+      try {
+        const raw = localStorage.getItem(TARGETS_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { ...DEFAULT_TARGETS };
+    }
+    function saveTargets() {
+      try { localStorage.setItem(TARGETS_KEY, JSON.stringify(targets)); } catch (e) {}
+    }
+
+    let db = loadDB();
+    let targets = loadTargets();
+    let activeTab = 'deals';
+    let trendChartInstance = null;
+    let storeChartInstance = null;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      ['deals', 'analysis', 'sync', 'db'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-tab') === tabName;
+        btn.classList.toggle('text-emerald-600', isActive);
+        btn.classList.toggle('font-semibold', isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+        btn.classList.toggle('font-medium', !isActive);
+      });
+      if (tabName === 'analysis') renderAnalysis();
+      if (tabName === 'db') renderDBTable();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    function getLatestPerProductStore() {
+      const map = new Map();
+      const sorted = [...db].sort((a, b) => a.date.localeCompare(b.date));
+      sorted.forEach(row => {
+        const key = `${row.product}__${row.unit}__${row.store}`;
+        map.set(key, row);
+      });
+      return Array.from(map.values());
+    }
+
+    function renderDeals() {
+      const catSelect = document.getElementById('deals-category');
+      const currentCat = catSelect.value;
+      const categories = [...new Set(db.map(r => r.category))].sort();
+      catSelect.innerHTML = '<option value="ALL">All Categories</option>' +
+        categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (categories.includes(currentCat)) catSelect.value = currentCat;
+
+      const q = document.getElementById('deals-search').value.trim().toLowerCase();
+      const cat = catSelect.value;
+      const stockOnly = document.getElementById('deals-stock-only').checked;
+
+      const latest = getLatestPerProductStore().filter(r => {
+        if (q && !r.product.toLowerCase().includes(q) && !r.category.toLowerCase().includes(q)) return false;
+        if (cat !== 'ALL' && r.category !== cat) return false;
+        if (stockOnly && !r.inStock) return false;
+        return true;
+      });
+
+      const grouped = {};
+      latest.forEach(r => {
+        const k = `${r.product}__${r.unit}`;
+        if (!grouped[k]) grouped[k] = [];
+        grouped[k].push(r);
+      });
+
+      const summaries = Object.values(grouped).map(group => {
+        const available = group.filter(x => x.inStock);
+        const pool = available.length > 0 ? available : group;
+        const sorted = [...pool].sort((a, b) => a.price - b.price);
+        const best = sorted[0];
+        const highest = [...group].sort((a, b) => b.price - a.price)[0];
+        return {
+          product: best.product,
+          unit: best.unit,
+          category: best.category,
+          best,
+          offers: group.sort((a, b) => a.price - b.price),
+          savings: Math.max(0, highest.price - best.price)
+        };
+      });
+
+      // KPIs
+      document.getElementById('kpi-products').textContent = summaries.length;
+      const wins = {};
+      let totalSave = 0;
+      summaries.forEach(s => {
+        if (s.best.inStock) {
+          wins[s.best.store] = (wins[s.best.store] || 0) + 1;
+          totalSave += s.savings;
+        }
+      });
+      const top = Object.entries(wins).sort((a, b) => b[1] - a[1])[0];
+      document.getElementById('kpi-store').textContent = top ? top[0] : '—';
+      document.getElementById('kpi-savings').textContent = `₹${totalSave.toFixed(0)}`;
+
+      const listEl = document.getElementById('deals-list');
+      if (summaries.length === 0) {
+        listEl.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">No matching products found.</div>';
+        return;
+      }
+
+      listEl.innerHTML = summaries.map(s => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${escapeHtml(s.category)}</span>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(s.product)} <span class="text-xs font-normal text-slate-500">(${escapeHtml(s.unit)})</span></h3>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-base font-bold text-emerald-600">₹${Number(s.best.price).toFixed(0)}</p>
+              <p class="text-[11px] font-medium text-slate-600">${escapeHtml(s.best.store)}</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+            ${s.offers.map(o => `
+              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] ${o.id === s.best.id ? 'bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200' : 'bg-slate-50 text-slate-600 border border-slate-200'}">
+                ${escapeHtml(o.store)}: ₹${Number(o.price).toFixed(0)}${o.inStock ? '' : ' (OOS)'}
+              </span>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderTargets(byProduct) {
+      const targetProdSelect = document.getElementById('target-product-select');
+      const products = Object.keys(byProduct).sort();
+      const prev = targetProdSelect.value;
+      targetProdSelect.innerHTML = products.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+      if (products.includes(prev)) targetProdSelect.value = prev;
+
+      const latestList = getLatestPerProductStore();
+      const listEl = document.getElementById('targets-list');
+      const entries = Object.entries(targets);
+      if (entries.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-slate-500">No targets set yet.</p>';
+        return;
+      }
+
+      listEl.innerHTML = entries.map(([prod, targetPrice]) => {
+        const matching = latestList.filter(r => r.product === prod && r.inStock).sort((a, b) => a.price - b.price);
+        const best = matching[0];
+        const isHit = best && best.price <= targetPrice;
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-lg border ${isHit ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'}">
+            <div>
+              <p class="text-xs font-bold text-slate-900">${escapeHtml(prod)} <span class="font-normal text-slate-500">(Target ≤ ₹${Number(targetPrice).toFixed(0)})</span></p>
+              <p class="text-[11px] ${isHit ? 'text-emerald-700 font-semibold' : 'text-slate-500'}">
+                ${best ? `Best now: ₹${best.price.toFixed(0)} at ${escapeHtml(best.store)}` : 'Currently out of stock'}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isHit ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">
+                ${isHit ? 'TARGET HIT' : 'Watching'}
+              </span>
+              <button type="button" data-remove-target="${escapeHtml(prod)}" class="text-xs text-rose-600 hover:text-rose-800 font-semibold">&times;</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAnalysis() {
+      // Price drop alerts: compare latest price vs historical mean per product
+      const byProduct = {};
+      db.forEach(r => {
+        if (!byProduct[r.product]) byProduct[r.product] = [];
+        byProduct[r.product].push(r);
+      });
+
+      const alerts = [];
+      Object.entries(byProduct).forEach(([prod, rows]) => {
+        if (rows.length < 2) return;
+        const avg = rows.reduce((sum, x) => sum + x.price, 0) / rows.length;
+        const latest = [...rows].sort((a, b) => b.date.localeCompare(a.date))[0];
+        const diffPct = ((latest.price - avg) / avg) * 100;
+        if (Math.abs(diffPct) >= 1) {
+          alerts.push({ prod, store: latest.store, latestPrice: latest.price, avg, diffPct });
+        }
+      });
+
+      const alertsEl = document.getElementById('alerts-list');
+      if (alerts.length === 0) {
+        alertsEl.innerHTML = '<p class="text-xs text-slate-500">Run another crawl to unlock price change alerts.</p>';
+      } else {
+        alertsEl.innerHTML = alerts.map(a => {
+          const isDrop = a.diffPct < 0;
+          return `
+            <div class="flex items-center justify-between p-2.5 rounded-lg ${isDrop ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-200'}">
+              <div>
+                <p class="text-xs font-bold text-slate-900">${escapeHtml(a.prod)} <span class="font-normal text-slate-600">at ${escapeHtml(a.store)}</span></p>
+                <p class="text-[11px] text-slate-600">Latest ₹${a.latestPrice.toFixed(0)} vs avg ₹${a.avg.toFixed(0)}</p>
+              </div>
+              <span class="text-xs font-bold ${isDrop ? 'text-emerald-700' : 'text-amber-700'}">
+                ${isDrop ? '' : '+'}${a.diffPct.toFixed(1)}%
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderTargets(byProduct);
+
+      // Product selector for trend chart
+      const prodSelect = document.getElementById('chart-product-select');
+      const products = Object.keys(byProduct).sort();
+      const prevProd = prodSelect.value;
+      prodSelect.innerHTML = products.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+      if (products.includes(prevProd)) prodSelect.value = prevProd;
+
+      renderTrendChart();
+      renderStoreChart();
+    }
+
+    function renderTrendChart() {
+      const prod = document.getElementById('chart-product-select').value;
+      const rows = db.filter(r => r.product === prod).sort((a, b) => a.date.localeCompare(b.date));
+      const dates = [...new Set(rows.map(r => r.date))];
+      const stores = [...new Set(rows.map(r => r.store))];
+      const palette = ['#059669', '#2563eb', '#d97706', '#7c3aed', '#e11d48'];
+
+      const datasets = stores.map((store, idx) => ({
+        label: store,
+        data: dates.map(d => {
+          const match = rows.find(r => r.date === d && r.store === store);
+          return match ? match.price : null;
+        }),
+        borderColor: palette[idx % palette.length],
+        backgroundColor: palette[idx % palette.length],
+        tension: 0.3,
+        spanGaps: true
+      }));
+
+      if (trendChartInstance) trendChartInstance.destroy();
+      const ctx = document.getElementById('trend-chart').getContext('2d');
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels: dates, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: false, ticks: { callback: v => `₹${v}` } } }
+        }
+      });
+    }
+
+    function renderStoreChart() {
+      const byStore = {};
+      getLatestPerProductStore().forEach(r => {
+        if (!byStore[r.store]) byStore[r.store] = [];
+        byStore[r.store].push(r.price);
+      });
+      const labels = Object.keys(byStore);
+      const avgs = labels.map(s => Math.round(byStore[s].reduce((a, b) => a + b, 0) / byStore[s].length));
+
+      if (storeChartInstance) storeChartInstance.destroy();
+      const ctx = document.getElementById('store-chart').getContext('2d');
+      storeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Avg Item Price (₹)',
+            data: avgs,
+            backgroundColor: '#10b981',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => `₹${v}` } } }
+        }
+      });
+    }
+
+    function renderDBTable() {
+      document.getElementById('db-count-label').textContent = `${db.length} snapshots stored`;
+      const sorted = [...db].sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById('db-table-body').innerHTML = sorted.map(r => `
+        <tr>
+          <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHtml(r.date)}</td>
+          <td class="px-3 py-2 font-medium text-slate-900">${escapeHtml(r.product)}</td>
+          <td class="px-3 py-2 text-slate-700">${escapeHtml(r.store)}</td>
+          <td class="px-3 py-2 text-right font-semibold text-slate-900">₹${Number(r.price).toFixed(0)}</td>
+          <td class="px-3 py-2">
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-medium ${r.inStock ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+              ${r.inStock ? 'In' : 'Out'}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function ingestRecords(newRows) {
+      let added = 0;
+      newRows.forEach((r, idx) => {
+        if (!r.product || isNaN(Number(r.price))) return;
+        db.push({
+          id: `c_${Date.now()}_${idx}`,
+          date: r.date || new Date().toISOString().slice(0, 10),
+          category: r.category || 'General',
+          product: String(r.product).trim(),
+          unit: r.unit || '1 unit',
+          store: r.store || 'Store',
+          price: Number(r.price),
+          inStock: r.inStock !== false
+        });
+        added++;
+      });
+      if (added > 0) {
+        saveDB();
+        renderDeals();
+    try {
+      const savedUrl = localStorage.getItem(FEED_URL_KEY) || '';
+      const autoSync = localStorage.getItem(AUTO_SYNC_KEY) === '1';
+      if (savedUrl) document.getElementById('feed-url-input').value = savedUrl;
+      document.getElementById('auto-sync-toggle').checked = autoSync;
+      if (autoSync && savedUrl.startsWith('https://')) {
+        fetchFeedFromUrl(savedUrl, true);
+      }
+    } catch (e) {}
+        if (activeTab === 'analysis') renderAnalysis();
+        if (activeTab === 'db') renderDBTable();
+      }
+      return added;
+    }
+
+    function runSimulatedCrawl() {
+      const today = new Date().toISOString().slice(0, 10);
+      const batch = [
+        { date: today, category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'DMart', price: 479, inStock: true },
+        { date: today, category: 'Grains & Staples', product: 'Basmati Rice', unit: '5 kg', store: 'BigBasket', price: 525, inStock: true },
+        { date: today, category: 'Grains & Staples', product: 'Toor Dal', unit: '1 kg', store: 'JioMart', price: 145, inStock: true },
+        { date: today, category: 'Cooking Oil', product: 'Sunflower Oil', unit: '1 L', store: 'DMart', price: 129, inStock: true },
+        { date: today, category: 'Dairy', product: 'Full Cream Milk', unit: '1 L', store: 'DMart', price: 65, inStock: true }
+      ];
+      const count = ingestRecords(batch);
+      showToast(`Crawled ${count} fresh prices into DB`);
+    }
+
+    document.getElementById('header-sync-btn').addEventListener('click', runSimulatedCrawl);
+    document.getElementById('simulate-crawl-btn').addEventListener('click', runSimulatedCrawl);
+
+    async function fetchFeedFromUrl(url, silent = false) {
+      const statusEl = document.getElementById('fetch-status');
+      if (!silent) {
+        statusEl.classList.remove('hidden', 'bg-rose-50', 'text-rose-700', 'bg-emerald-50', 'text-emerald-700');
+      }
+      if (!url.startsWith('https://')) {
+        if (!silent) {
+          statusEl.classList.remove('hidden');
+          statusEl.classList.add('bg-rose-50', 'text-rose-700');
+          statusEl.textContent = 'Enter a valid https:// JSON or CSV feed URL.';
+        }
+        return;
+      }
+      if (!silent) {
+        statusEl.classList.remove('hidden');
+        statusEl.classList.add('bg-slate-100', 'text-slate-700');
+        statusEl.textContent = 'Fetching feed...';
+      }
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        let rows = [];
+        if (text.trim().startsWith('[') || text.trim().startsWith('{')) {
+          const parsed = JSON.parse(text);
+          rows = Array.isArray(parsed) ? parsed : (parsed.items || []);
+        } else {
+          const lines = text.split(/\r?\n/).filter(Boolean);
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+            if (cols.length >= 6) {
+              rows.push({
+                date: cols[0],
+                category: cols[1],
+                product: cols[2],
+                unit: cols[3],
+                store: cols[4],
+                price: parseFloat(cols[5]),
+                inStock: (cols[6] || '').toLowerCase() !== 'out of stock'
+              });
+            }
+          }
+        }
+        const added = ingestRecords(rows);
+        try { localStorage.setItem(FEED_URL_KEY, url); } catch (e) {}
+        if (!silent) {
+          statusEl.classList.remove('bg-slate-100', 'text-slate-700');
+          statusEl.classList.add('bg-emerald-50', 'text-emerald-700');
+          statusEl.textContent = `Fetched and saved ${added} rows to the database.`;
+        } else if (added > 0) {
+          showToast(`Auto-synced ${added} prices`);
+        }
+      } catch (err) {
+        if (!silent) {
+          statusEl.classList.remove('bg-slate-100', 'text-slate-700');
+          statusEl.classList.add('bg-rose-50', 'text-rose-700');
+          statusEl.textContent = `Could not fetch URL from browser (${err.message}). Try importing CSV/JSON or using Simulate Live Store Crawl.`;
+        }
+      }
+    }
+
+    document.getElementById('auto-sync-toggle').addEventListener('change', (e) => {
+      try {
+        localStorage.setItem(AUTO_SYNC_KEY, e.target.checked ? '1' : '0');
+        const url = document.getElementById('feed-url-input').value.trim();
+        if (url) localStorage.setItem(FEED_URL_KEY, url);
+      } catch (err) {}
+    });
+
+    document.getElementById('fetch-feed-btn').addEventListener('click', async () => {
+      const url = document.getElementById('feed-url-input').value.trim();
+      await fetchFeedFromUrl(url, false);
+    });
+
+    document.getElementById('sync-file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const text = String(evt.target.result);
+        let rows = [];
+        if (file.name.endsWith('.json')) {
+          const parsed = JSON.parse(text);
+          rows = Array.isArray(parsed) ? parsed : (parsed.items || []);
+        } else {
+          const lines = text.split(/\r?\n/).filter(Boolean);
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+            if (cols.length >= 6) {
+              rows.push({
+                date: cols[0],
+                category: cols[1],
+                product: cols[2],
+                unit: cols[3],
+                store: cols[4],
+                price: parseFloat(cols[5]),
+                inStock: (cols[6] || '').toLowerCase() !== 'out of stock'
+              });
+            }
+          }
+        }
+        const added = ingestRecords(rows);
+        showToast(`Imported ${added} rows into DB`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('db-export-btn').addEventListener('click', () => {
+      const header = ['Date', 'Category', 'Product', 'Unit', 'Store', 'Price', 'Availability'];
+      const rows = db.map(e => [
+        e.date, e.category, e.product, e.unit, e.store, e.price, e.inStock ? 'In Stock' : 'Out of Stock'
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      const csv = [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ssta_mobile_db.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported ssta_mobile_db.csv');
+    });
+
+    document.getElementById('db-reset-btn').addEventListener('click', () => {
+      db = INITIAL_SNAPSHOTS.map(x => ({ ...x }));
+      saveDB();
+      renderDeals();
+      renderDBTable();
+      showToast('Database reset to starter snapshots');
+    });
+
+    document.getElementById('deals-search').addEventListener('input', renderDeals);
+    document.getElementById('deals-category').addEventListener('change', renderDeals);
+    document.getElementById('deals-stock-only').addEventListener('change', renderDeals);
+    document.getElementById('chart-product-select').addEventListener('change', renderTrendChart);
+
+    document.getElementById('target-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const prod = document.getElementById('target-product-select').value;
+      const val = parseFloat(document.getElementById('target-price-input').value);
+      if (!prod || isNaN(val) || val <= 0) return;
+      targets[prod] = val;
+      saveTargets();
+      document.getElementById('target-price-input').value = '';
+      renderAnalysis();
+      showToast(`Target set: ${prod} ≤ ₹${val}`);
+    });
+
+    document.getElementById('targets-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-target]');
+      if (!btn) return;
+      const prod = btn.getAttribute('data-remove-target');
+      delete targets[prod];
+      saveTargets();
+      renderAnalysis();
+      showToast(`Removed target for ${prod}`);
+    });
+
+    renderDeals();
+  </script>
+</body>
+</html>
