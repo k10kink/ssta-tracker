@@ -1,0 +1,42 @@
+name: SSTA Automated Price Crawl
+
+on:
+  schedule:
+    # Runs twice daily at 9:00 AM and 9:00 PM IST (03:30 & 15:30 UTC)
+    - cron: "30 3,15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  crawl-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install crawler and headless browser
+        run: |
+          pip install beautifulsoup4 playwright
+          playwright install chromium
+
+      - name: Run SSTA crawler for pincode 400709
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 ssta_crawler.py --url "https://www.dmart.in/category/groceries/rice---rice-products-aesc-riceandriceproducts4" --store "DMart" --pincode 400709 --js
+
+      - name: Commit updated database and feeds
+        run: |
+          git config user.name "ssta-bot"
+          git config user.email "ssta-bot@users.noreply.github.com"
+          git add ssta_prices.db ssta_latest.csv ssta_latest.json
+          git diff --cached --quiet || git commit -m "Update crawled grocery prices for 400709"
+          git push
