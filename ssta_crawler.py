@@ -31,15 +31,14 @@ DEFAULT_TARGETS = {
 }
 
 STORES = {
-    "DMart": {
-        "card": ".product-card, [class*='vertical-card']",
-        "name": ".product-title, [class*='title']",
-        "price": ".product-price, [class*='price']",
-        "unit": ".product-unit, [class*='variant']",
-        "stock": ".stock-badge, [class*='stock']",
-        "pincode_trigger": "[class*='pincode'], [aria-label*='pincode' i], button:has-text('400')",
-        "pincode_input": "input[placeholder*='pincode' i], input[name*='pincode' i]",
-    },
+"DMart": {
+"card": "div[data-category]",
+"name": "h2.product-title",
+"price": "span.product-price",
+"unit": "span.product-unit",
+"stock": "span.stock-badge"
+}
+}
     "JioMart": {
         "card": ".plp-card-container",
         "name": ".plp-card-details-name",
